@@ -182,9 +182,8 @@ automation:
             sequence:
               - variables:
                   deja_en_charge: "{{ is_state('input_boolean.statut_charge_forcee', 'on') }}"
-              - action: select.select_option
-                target: { entity_id: select.batteries_mode_de_fonctionnement }
-                data: { option: fixed_charge_discharge }
+              # pas de changement de mode : la charge forcee marche en autoconsommation
+              # (l'option fixed_charge_discharge a disparu avec huawei_solar 2.3.x)
               - action: switch.turn_on
                 target: { entity_id: switch.batteries_charge_depuis_le_reseau }
               - action: huawei_solar.forcible_charge_soc
@@ -240,14 +239,18 @@ automation:
                   etait_force: >-
                     {{ is_state('input_boolean.statut_charge_forcee', 'on')
                        or is_state('switch.batteries_charge_depuis_le_reseau', 'on') }}
+              # l'arret ne doit jamais s'interrompre sur une erreur
+              - action: switch.turn_off
+                continue_on_error: true
+                target: { entity_id: switch.batteries_charge_depuis_le_reseau }
               - action: huawei_solar.stop_forcible_charge
+                continue_on_error: true
                 data: { device_id: VOTRE_DEVICE_ID_BATTERIE }
               - action: input_boolean.turn_off
                 target: { entity_id: input_boolean.statut_charge_forcee }
-              - action: switch.turn_off
-                target: { entity_id: switch.batteries_charge_depuis_le_reseau }
               - delay: "00:00:05"
               - action: select.select_option
+                continue_on_error: true
                 target: { entity_id: select.batteries_mode_de_fonctionnement }
                 data: { option: maximise_self_consumption }
               - if: "{{ etait_force }}"
