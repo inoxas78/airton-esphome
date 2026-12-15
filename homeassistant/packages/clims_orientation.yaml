@@ -20,7 +20,7 @@
 #     silencieuse, aucun balayage, quelle que soit la phase. Pas d'air sur le lit, pas de
 #     bruit ; le prechauffage avant le reveil compense le debit plus faible.
 #  Temperature de la piece = moyenne sonde de la clim (en hauteur, lit trop haut) et
-#  Tado (pres de la fenetre, lit trop bas).
+#  Tado (pres de la fenetre, lit trop bas), ou Tado seul quand la piece a "sonde: tado".
 #  Ne touche pas : jours rouges (clims en veille, la chaudiere chauffe), clims eteintes,
 #  pieces en derogation (reglage manuel, y compris d'un volet : voir la derogation).
 #  Un ordre n'est envoye que si l'etat differe (les monosplits bipent a chaque ordre).
@@ -78,7 +78,8 @@ automation:
           pieces:
             - { nom: Salon, clim: climate.clim_salon, tado: climate.salon, timer: timer.derogation_clim_salon,
                 vane: select.clim_salon_balayage_vertical, hs: select.clim_salon_balayage_horizontal, hs_on: "On", hs_off: "Off",
-                fan: select.clim_salon_ventilation, fan_quiet: Silent, chambre: false, balayage: true }
+                fan: select.clim_salon_ventilation, fan_quiet: Silent, chambre: false, balayage: true,
+                sonde: tado }   # la sonde de cette clim lit jusqu'a 4 °C trop haut : Tado seul
             - { nom: Bureau, clim: climate.clim_bureau, tado: climate.bureau, timer: timer.derogation_clim_bureau,
                 vane: select.clim_bureau_balayage_vertical, hs: select.clim_bureau_balayage_horizontal, hs_on: "On", hs_off: "Off",
                 fan: select.clim_bureau_ventilation, fan_quiet: Silent, chambre: false, balayage: false }
@@ -115,7 +116,10 @@ automation:
                   {%- set froid = mode == 'cool' or (mode in ['auto', 'heat_cool'] and ete) -%}
                   {%- set cons = state_attr(p.clim, 'temperature') -%}
                   {%- set ns = namespace(s=0, n=0) -%}
-                  {%- for v in [state_attr(p.clim, 'current_temperature'), state_attr(p.tado, 'current_temperature')] -%}
+                  {%- set sondes = [state_attr(p.tado, 'current_temperature')]
+                       if (p.sonde | default('moyenne')) == 'tado' and state_attr(p.tado, 'current_temperature') is number
+                       else [state_attr(p.clim, 'current_temperature'), state_attr(p.tado, 'current_temperature')] -%}
+                  {%- for v in sondes -%}
                     {%- if v is number -%}{%- set ns.s = ns.s + v -%}{%- set ns.n = ns.n + 1 -%}{%- endif -%}
                   {%- endfor -%}
                   {%- set pos = 'Position ' -%}
