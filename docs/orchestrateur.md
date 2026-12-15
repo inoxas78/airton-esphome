@@ -44,6 +44,8 @@ Le superviseur ne renvoie un ordre que si l'état diffère, avec 2 s entre deux 
 
 La température de la pièce est la moyenne de la sonde de la clim (en hauteur, elle lit trop haut) et de Tado (souvent près d'une fenêtre, il lit trop bas). Une pièce peut utiliser Tado seul (`sonde: tado`), comme le salon, où la sonde de la clim lit jusqu'à 4 °C trop haut. Rien n'est envoyé les jours rouges (clims en veille), clims éteintes ou pièces en dérogation, et jamais un ordre identique à l'état actuel : les monosplits bipent à chaque ordre. Régler un volet ou la ventilation à la main lance aussi la dérogation de 3 h.
 
+Chaque passage qui change quelque chose envoie **une seule notification** (catégorie clims) : pour chaque pièce, le volet, l'oscillation haut-bas et gauche-droite, la ventilation et la raison, avec ✱ sur ce qui vient de changer.
+
 ## Dérogation manuelle
 
 Si quelqu'un règle une clim à la main **depuis Home Assistant**, le superviseur laisse cette pièce tranquille pendant **3 h**. Techniquement : un appel de service `climate.*` porteur d'un `user_id` démarre `timer.derogation_<clim>`.

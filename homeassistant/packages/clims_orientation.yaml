@@ -105,6 +105,7 @@ automation:
             {% set n = now() %}{% set we = n.weekday() >= 5 %}
             {% set rev = today_at(states('input_datetime.chauffage_reveil_week_end') if we else states('input_datetime.chauffage_reveil_semaine')) %}
             {{ n >= today_at(states('input_datetime.chauffage_debut_nuit')) or n < rev }}
+          journal: []        # une ligne par piece modifiee -> une seule notification
       - repeat:
           for_each: "{{ pieces }}"
           sequence:
@@ -160,10 +161,26 @@ automation:
                             target: { entity_id: "{{ repeat.item[0] }}" }
                             data: { option: "{{ repeat.item[1] }}" }
                           - delay: { seconds: 2 }
-                    - action: logbook.log
-                      data:
-                        name: "Volets {{ p.nom }}"
-                        entity_id: input_boolean.orientation_volets_auto
-                        message: >-
-                          {{ plan.vane }}, balayage {{ plan.hs }}, ventilation {{ plan.fan }} :
-                          {{ plan.raison }} (écart {{ plan.ecart }} °C)
+                    - variables:
+                        journal: >-
+                          {%- set desc = {'Position 1': 'horizontal', 'Position 2': 'presque horizontal', 'Position 3': 'à mi-hauteur',
+                                          'Position 4': 'légèrement vers le bas', 'Position 5': 'vers le sol'} -%}
+                          {%- set chg = ordres | map(attribute=0) | list -%}
+                          {%- set l = p.nom ~ ' : volet ' ~ (plan.vane | replace('Position ', '')) ~ ' (' ~ desc.get(plan.vane, plan.vane) ~ ')'
+                               ~ (' ✱' if p.vane in chg else '') ~ ', oscillation haut-bas fixe, oscillation gauche-droite '
+                               ~ ('activée' if plan.hs == p.hs_on else 'coupée') ~ (' ✱' if p.hs in chg else '')
+                               ~ ', ventilation ' ~ (plan.fan | replace('Silencieux', 'silencieuse') | replace('Silent', 'silencieuse') | replace('Auto', 'auto'))
+                               ~ (' ✱' if p.fan in chg else '') ~ '. ' ~ (plan.raison[:1] | upper) ~ plan.raison[1:]
+                               ~ ' (écart ' ~ (plan.ecart | string | replace('.', ',')) ~ ' °C).' -%}
+                          {{ journal + [l] }}
+      # une notification (cerveau_notifications.yaml) seulement si quelque chose a change
+      - if: "{{ journal | count > 0 }}"
+        then:
+          - action: script.cerveau_notifier
+            continue_on_error: true
+            data:
+              categorie: clims
+              titre: >-
+                {{ 'Clims : orientation de l’air' if journal | count > 1
+                   else 'Clims : ' ~ (journal[0].split(' : ')[0]) ~ ', orientation de l’air' }}
+              message: "{{ journal | join('\\n') }}\n✱ = changé maintenant"
