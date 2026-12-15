@@ -1,0 +1,165 @@
+# =============================================================================
+#  ORIENTATION DES VOLETS ET VENTILATION DES CLIMS
+#  Complete le superviseur (chauffage_superviseur.yaml) : il decide QUI chauffe et A
+#  QUELLE TEMPERATURE ; ce package decide OU va l'air.
+#
+#  Volet haut/bas : position 1 = souffle horizontal ... position 5 = souffle vers le sol.
+#
+#  Regles (physique) :
+#   - CHAUD, RELANCE (pièce >= 1,2 °C sous la consigne) : position 5. L'air chaud monte
+#     tout seul ; souffle vers le sol, il balaie la zone occupee avant de remonter,
+#     casse la stratification (plafond chaud, pieds froids) et la sonde de la clim, en
+#     hauteur, voit une temperature plus juste (moins de cycles courts). Balayage
+#     gauche-droite dans le salon pour melanger vite.
+#   - CHAUD, MAINTIEN : position 4, sans balayage. Chaleur aux pieds, debit faible,
+#     pas de courant d'air sur les gens : meilleure sensation de chaleur a consigne egale.
+#     Hysteresis : on ne sort de la relance que sous 0,6 °C d'ecart.
+#   - FROID : position 1. L'air frais retombe tout seul ; souffle horizontal le long du
+#     plafond, pas de courant d'air froid. Balayage dans le salon pendant la relance.
+#   - CHAMBRES LA NUIT (debut de nuit -> reveil) : position 2 (froid : 1), ventilation
+#     silencieuse, aucun balayage, quelle que soit la phase. Pas d'air sur le lit, pas de
+#     bruit ; le prechauffage avant le reveil compense le debit plus faible.
+#  Temperature de la piece = moyenne sonde de la clim (en hauteur, lit trop haut) et
+#  Tado (pres de la fenetre, lit trop bas).
+#  Ne touche pas : jours rouges (clims en veille, la chaudiere chauffe), clims eteintes,
+#  pieces en derogation (reglage manuel, y compris d'un volet : voir la derogation).
+#  Un ordre n'est envoye que si l'etat differe (les monosplits bipent a chaque ordre).
+# =============================================================================
+
+input_boolean:
+  orientation_volets_auto:
+    name: Orientation volets auto
+    icon: mdi:air-filter
+
+automation:
+  - id: clims_orientation_volets
+    alias: "Clims : orientation des volets et ventilation"
+    mode: queued
+    max: 2
+    max_exceeded: silent
+    triggers:
+      # changement de consigne, de mode, de temperature (relance de chauffe)
+      - trigger: state
+        entity_id:
+          - climate.clim_salon
+          - climate.clim_bureau
+          - climate.clim_chambre_1
+          - climate.clim_chambre_2
+          - climate.clim_chambre_3
+          - climate.clim_chambre_parents
+      - trigger: state
+        entity_id: [climate.salon, climate.bureau, climate.chambre_1, climate.chambre_2, climate.chambre_3, climate.chambre_parents]
+        attribute: current_temperature
+      - trigger: time
+        at: input_datetime.chauffage_debut_nuit
+      - trigger: time
+        at: input_datetime.chauffage_reveil_semaine
+      - trigger: time
+        at: input_datetime.chauffage_reveil_week_end
+      - trigger: time_pattern
+        minutes: /15
+      - trigger: state
+        entity_id: [sensor.chauffage_source_active, input_select.saison_clim, input_boolean.orientation_volets_auto]
+      - trigger: event
+        event_type: timer.finished
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.superviseur_chauffage
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.orientation_volets_auto
+        state: "on"
+    actions:
+      - delay: { seconds: 10 }      # laisse le superviseur envoyer ses consignes d'abord
+      - variables:
+          # A ADAPTER. mono : selects ESPHome de ce depot ; bi : composant ACW02
+          pieces:
+            - { nom: Salon, clim: climate.clim_salon, tado: climate.salon, timer: timer.derogation_clim_salon,
+                vane: select.clim_salon_balayage_vertical, hs: select.clim_salon_balayage_horizontal, hs_on: "On", hs_off: "Off",
+                fan: select.clim_salon_ventilation, fan_quiet: Silent, chambre: false, balayage: true }
+            - { nom: Bureau, clim: climate.clim_bureau, tado: climate.bureau, timer: timer.derogation_clim_bureau,
+                vane: select.clim_bureau_balayage_vertical, hs: select.clim_bureau_balayage_horizontal, hs_on: "On", hs_off: "Off",
+                fan: select.clim_bureau_ventilation, fan_quiet: Silent, chambre: false, balayage: false }
+            - { nom: Chambre 1, clim: climate.clim_chambre_1, tado: climate.chambre_1, timer: timer.derogation_clim_chambre_1,
+                vane: select.clim_chambre_1_oscillation_vertical, hs: select.clim_chambre_1_oscillation_horizontal,
+                hs_on: Auto gauche-droit, hs_off: Désactivé, fan: select.clim_chambre_1_ventilation, fan_quiet: Silencieux,
+                chambre: true, balayage: false }
+            - { nom: Chambre 2, clim: climate.clim_chambre_2, tado: climate.chambre_2, timer: timer.derogation_clim_chambre_2,
+                vane: select.clim_chambre_2_oscillation_vertical, hs: select.clim_chambre_2_oscillation_horizontal,
+                hs_on: Auto gauche-droit, hs_off: Désactivé, fan: select.clim_chambre_2_ventilation, fan_quiet: Silencieux,
+                chambre: true, balayage: false }
+            - { nom: Chambre 3, clim: climate.clim_chambre_3, tado: climate.chambre_3, timer: timer.derogation_clim_chambre_3,
+                vane: select.clim_chambre_3_oscillation_vertical, hs: select.clim_chambre_3_oscillation_horizontal,
+                hs_on: Auto gauche-droit, hs_off: Désactivé, fan: select.clim_chambre_3_ventilation, fan_quiet: Silencieux,
+                chambre: true, balayage: false }
+            - { nom: Parents, clim: climate.clim_chambre_parents, tado: climate.chambre_parents, timer: timer.derogation_clim_chambre_parents,
+                vane: select.clim_chambre_parents_oscillation_vertical, hs: select.clim_chambre_parents_oscillation_horizontal,
+                hs_on: Auto gauche-droit, hs_off: Désactivé, fan: select.clim_chambre_parents_ventilation, fan_quiet: Silencieux,
+                chambre: true, balayage: false }
+          ete: "{{ states('input_select.saison_clim').startswith('Été') }}"
+          gaz: "{{ is_state('sensor.chauffage_source_active', 'Gaz (Tado)') }}"
+          nuit: >-
+            {% set n = now() %}{% set we = n.weekday() >= 5 %}
+            {% set rev = today_at(states('input_datetime.chauffage_reveil_week_end') if we else states('input_datetime.chauffage_reveil_semaine')) %}
+            {{ n >= today_at(states('input_datetime.chauffage_debut_nuit')) or n < rev }}
+      - repeat:
+          for_each: "{{ pieces }}"
+          sequence:
+            - variables:
+                p: "{{ repeat.item }}"
+                plan: >-
+                  {%- set p = repeat.item -%}
+                  {%- set mode = states(p.clim) -%}
+                  {%- set froid = mode == 'cool' or (mode in ['auto', 'heat_cool'] and ete) -%}
+                  {%- set cons = state_attr(p.clim, 'temperature') -%}
+                  {%- set ns = namespace(s=0, n=0) -%}
+                  {%- for v in [state_attr(p.clim, 'current_temperature'), state_attr(p.tado, 'current_temperature')] -%}
+                    {%- if v is number -%}{%- set ns.s = ns.s + v -%}{%- set ns.n = ns.n + 1 -%}{%- endif -%}
+                  {%- endfor -%}
+                  {%- set pos = 'Position ' -%}
+                  {%- if mode not in ['heat', 'cool', 'auto', 'heat_cool'] or gaz or is_state(p.timer, 'active') or cons is not number or ns.n == 0 -%}
+                    {{ {'skip': True} }}
+                  {%- else -%}
+                    {%- set t = ns.s / ns.n -%}
+                    {%- set d = (t - cons) if froid else (cons - t) -%}
+                    {%- if p.chambre and nuit -%}
+                      {%- set vane = pos ~ ('1' if froid else '2') -%}{%- set hs = p.hs_off -%}{%- set fan = p.fan_quiet -%}
+                      {%- set raison = 'nuit : souffle ' ~ ('horizontal' if froid else 'presque horizontal') ~ ', silencieux, sans balayage (pas d’air sur le lit)' -%}
+                    {%- elif froid -%}
+                      {%- set relance = d >= 1.2 or (is_state(p.hs, p.hs_on) and d >= 0.6) -%}
+                      {%- set vane = pos ~ '1' -%}{%- set hs = p.hs_on if (relance and p.balayage) else p.hs_off -%}{%- set fan = 'Auto' -%}
+                      {%- set raison = ('relance froid' if relance else 'maintien froid') ~ ' : souffle horizontal, l’air frais retombe tout seul' -%}
+                    {%- else -%}
+                      {%- set relance = d >= 1.2 or (is_state(p.vane, pos ~ '5') and d >= 0.6) -%}
+                      {%- set vane = pos ~ ('5' if relance else '4') -%}{%- set hs = p.hs_on if (relance and p.balayage) else p.hs_off -%}{%- set fan = 'Auto' -%}
+                      {%- set raison = ('relance : souffle vers le sol pour casser la stratification' if relance else 'maintien : souffle doux vers le bas, chaleur aux pieds sans courant d’air') -%}
+                    {%- endif -%}
+                    {{ {'skip': False, 'vane': vane, 'hs': hs, 'fan': fan, 'raison': raison, 'ecart': (d | round(1))} }}
+                  {%- endif -%}
+            - if: "{{ not plan.skip }}"
+              then:
+                - variables:
+                    ordres: >-
+                      {% set ns = namespace(l=[]) %}
+                      {% for e, v in [[p.vane, plan.vane], [p.hs, plan.hs], [p.fan, plan.fan]] %}
+                        {% if states(e) not in ['unavailable', v] %}{% set ns.l = ns.l + [[e, v]] %}{% endif %}
+                      {% endfor %}{{ ns.l }}
+                - if: "{{ ordres | count > 0 }}"
+                  then:
+                    - repeat:
+                        for_each: "{{ ordres }}"
+                        sequence:
+                          - action: select.select_option
+                            continue_on_error: true
+                            target: { entity_id: "{{ repeat.item[0] }}" }
+                            data: { option: "{{ repeat.item[1] }}" }
+                          - delay: { seconds: 2 }
+                    - action: logbook.log
+                      data:
+                        name: "Volets {{ p.nom }}"
+                        entity_id: input_boolean.orientation_volets_auto
+                        message: >-
+                          {{ plan.vane }}, balayage {{ plan.hs }}, ventilation {{ plan.fan }} :
+                          {{ plan.raison }} (écart {{ plan.ecart }} °C)

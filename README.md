@@ -45,6 +45,8 @@ Ce qu'il respecte :
 - il n'envoie un ordre **que si l'état diffère**, avec 2 s entre deux clims ;
 - un interrupteur général (`input_boolean.superviseur_chauffage`) le met en pause.
 
+Il oriente aussi **l'air** de chaque clim ([`clims_orientation.yaml`](homeassistant/packages/clims_orientation.yaml)) : souffle vers le sol pendant une relance de chauffe pour casser la stratification, souffle doux vers le bas en maintien, horizontal en froid, et dans les chambres la nuit souffle presque horizontal, silencieux et sans balayage.
+
 Chaque décision peut être **notifiée avec sa raison**, sur le téléphone et dans Home Assistant : « Chauffage : Gaz (Tado). Jour rouge en heures pleines : la chaudière chauffe, les clims restent en veille à 16 °C ». Voir [`cerveau_notifications.yaml`](homeassistant/packages/cerveau_notifications.yaml).
 
 ### Ses dépendances
@@ -64,6 +66,7 @@ Chaque décision peut être **notifiée avec sa raison**, sur le téléphone et 
 | [`chauffage_superviseur.yaml`](homeassistant/packages/chauffage_superviseur.yaml) | le superviseur ; l'interrupteur général, la saison, les consignes et les horaires ; les 3 capteurs de décision (source active, consigne cible, consigne chambres) ; les minuteurs et l'automatisation de dérogation ; la détection du surplus solaire ; le script « Tout en auto » |
 | [`presence.yaml`](homeassistant/packages/presence.yaml) | `binary_sensor.presence_maison` : fusion Tado + téléphones (le dernier changement l'emporte) et forçage présents / absents |
 | [`clims_conso.yaml`](homeassistant/packages/clims_conso.yaml) | consommation du jour par clim (pour le tableau de bord) |
+| [`clims_orientation.yaml`](homeassistant/packages/clims_orientation.yaml) | facultatif : orientation des volets, balayage et ventilation selon la phase de chauffe, la saison et la nuit |
 | [`cerveau_notifications.yaml`](homeassistant/packages/cerveau_notifications.yaml) | facultatif : notification de chaque décision avec sa raison (téléphone, centre de notifications, journal) |
 
 **À adapter :** la **table des pièces**, en tête du superviseur. Une ligne par pièce : la clim, la vanne Tado de la même pièce, le minuteur de dérogation et le type `mono` ou `bi` :
@@ -90,6 +93,7 @@ homeassistant/
   packages/clims_conso.yaml           consommation du jour par clim
   packages/energie_tempo.yaml         Tempo, batterie, chauffe-eau, EMHASS, alertes
   packages/cerveau_notifications.yaml chaque décision notifiée avec sa raison
+  packages/clims_orientation.yaml     volets, balayage et ventilation (relance, maintien, nuit)
   dashboard/thermostats.yaml          vue "Thermostats" (Mushroom)
   recorder_exemple.yaml               enregistreur allégé
 docs/

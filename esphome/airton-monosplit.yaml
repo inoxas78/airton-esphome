@@ -123,6 +123,7 @@ climate:
       - lambda: |-
           if (x == climate::CLIMATE_MODE_OFF) {
             id(tuya_mcu).set_boolean_datapoint_value(1, false);
+            id(g_power) = false;   // l'echo de la carte se perd parfois
             return;
           }
           uint8_t v = 0;
@@ -135,10 +136,15 @@ climate:
           }
           if (!id(g_power)) id(tuya_mcu).set_boolean_datapoint_value(1, true);
           id(tuya_mcu).set_enum_datapoint_value(4, v);
+          // l'echo du DP4 se perd parfois (octet 0x55 parasite) : on garde l'ordre envoye
+          id(g_power) = true;
+          id(g_mode) = v;
     # IMPORTANT : la carte attend la consigne en DIXIEMES a l'ecriture (210 = 21 °C).
     # En envoyant 21, l'afficheur de la clim indique "02".
     set_target_temperature_action:
-      - lambda: 'id(tuya_mcu).set_integer_datapoint_value(2, (uint32_t) lroundf(x * 10.0f));'
+      - lambda: |-
+          id(tuya_mcu).set_integer_datapoint_value(2, (uint32_t) lroundf(x * 10.0f));
+          id(g_consigne) = (int) lroundf(x);   // idem pour l'echo du DP2
 
 select:
   - platform: tuya
@@ -234,6 +240,15 @@ sensor:
     lambda: |-
       if (!id(g_power)) return id(p_veille).state;
       int m = id(g_mode);
+      if (m < 0) {                       // DP4 jamais recu depuis le demarrage
+        switch (id(airton_ac).mode) {
+          case climate::CLIMATE_MODE_COOL: m = 1; break;
+          case climate::CLIMATE_MODE_DRY: m = 2; break;
+          case climate::CLIMATE_MODE_HEAT: m = 3; break;
+          case climate::CLIMATE_MODE_FAN_ONLY: m = 4; break;
+          default: m = 0; break;
+        }
+      }
       if (m == 4) return id(p_ventil).state;
       float amb = id(temp_ambiante).state;
       if (isnan(amb)) amb = id(airton_ac).current_temperature;

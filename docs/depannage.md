@@ -32,6 +32,9 @@ Les unités d'un même groupe extérieur ne peuvent pas être l'une en chaud, l'
 **Monosplit : la puissance estimée reste bloquée vers 725 W alors que la clim ne chauffe pas.**
 Après une reconnexion du module, la consigne (DP2) peut manquer ou arriver hors plage. L'ancienne formule supposait alors une « charge moyenne ». Elle reprend maintenant la consigne affichée par l'entité climate. Le capteur « Uptime » montre les redémarrages.
 
+**Monosplit : la consommation estimée monte à 1 100–1 200 W la nuit alors que la pièce est au-dessus de la consigne.**
+Après un redémarrage du module, la carte ne renvoie pas toujours le mode (DP4) : le mode restait « inconnu » et l'estimation le traitait comme « Auto », avec un écart pris en valeur absolue. Le module retient maintenant les ordres qu'il envoie (mode, marche, consigne) et, à défaut, reprend le mode affiché par l'entité climate.
+
 **Monosplit : le module redémarre en boucle, et la clim s'éteint ou se rallume toute seule.**
 La carte envoie par moments des rafales de trames : une dizaine de DP3 en 2 s, avec des erreurs de checksum. Sur un ESP8266, ajouter les composants `debug` et `wifi_signal` a coïncidé avec une vingtaine de redémarrages en une soirée (« Software/System restart »). Garder le journal en `INFO` et un minimum de composants.
 

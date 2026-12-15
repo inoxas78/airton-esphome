@@ -31,6 +31,19 @@ Le superviseur ne renvoie un ordre que si l'état diffère, avec 2 s entre deux 
 
 **Clim qui revient.** Quand une clim redevient disponible (redémarrage du module), le superviseur repasse 30 s plus tard pour la remettre dans l'état voulu : certaines unités redémarrent éteintes.
 
+## Orientation de l'air
+
+[`clims_orientation.yaml`](../homeassistant/packages/clims_orientation.yaml) règle, pièce par pièce, le volet haut/bas (position 1 = horizontal, 5 = vers le sol), le balayage gauche-droite et la ventilation. Il se relance à chaque changement de consigne, de mode ou de température, au début de la nuit, au réveil et toutes les 15 min.
+
+| Situation | Volet | Balayage | Ventilation | Pourquoi |
+|---|---|---|---|---|
+| Chaud, relance (≥ 1,2 °C sous la consigne) | 5 (sol) | salon seulement | Auto | l'air chaud monte : soufflé vers le sol, il traverse la zone occupée, casse la stratification et la sonde de la clim, en hauteur, mesure plus juste |
+| Chaud, maintien (sortie de relance sous 0,6 °C) | 4 | non | Auto | chaleur aux pieds, débit faible, pas de courant d'air : meilleure sensation à consigne égale |
+| Froid | 1 (horizontal) | salon pendant la relance | Auto | l'air frais retombe tout seul : pas de courant d'air froid |
+| Chambres la nuit (début de nuit → réveil) | 2 (froid : 1) | non | Silencieux | pas d'air sur le lit, pas de bruit |
+
+La température de la pièce est la moyenne de la sonde de la clim (en hauteur, elle lit trop haut) et de Tado (souvent près d'une fenêtre, il lit trop bas). Rien n'est envoyé les jours rouges (clims en veille), clims éteintes ou pièces en dérogation, et jamais un ordre identique à l'état actuel : les monosplits bipent à chaque ordre. Régler un volet ou la ventilation à la main lance aussi la dérogation de 3 h.
+
 ## Dérogation manuelle
 
 Si quelqu'un règle une clim à la main **depuis Home Assistant**, le superviseur laisse cette pièce tranquille pendant **3 h**. Techniquement : un appel de service `climate.*` porteur d'un `user_id` démarre `timer.derogation_<clim>`.

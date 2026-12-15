@@ -447,27 +447,39 @@ automation:
   # pour cette piece pendant 3 h. Fin anticipee : timer.finish sur la derogation.
   - id: chauffage_derogation_clim
     alias: "Chauffage : dérogation manuelle clim (3 h)"
+    # Reglage a la main d'une clim (consigne, mode, ventilation ou volets) : le superviseur
+    # et l'orientation automatique la laissent tranquille pendant 3 h.
     triggers:
       - trigger: event
         event_type: call_service
-        event_data:
-          domain: climate
+        event_data: { domain: climate }
+      - trigger: event
+        event_type: call_service
+        event_data: { domain: select }
     conditions:
       - condition: template
-        value_template: >-
-          {% set ids = trigger.event.data.service_data.entity_id | default([]) %}
-          {% set ids = [ids] if ids is string else ids %}
-          {{ trigger.event.context.user_id is not none and ids | select('match', 'climate\\.clim_') | list | count > 0 }}
+        value_template: "{{ trigger.event.context.user_id is not none }}"
     actions:
       - variables:
+          # select.clim_<piece>_<volet|ventilation> -> climate.clim_<piece>
           ids: >-
-            {% set ids = trigger.event.data.service_data.entity_id %}{{ [ids] if ids is string else ids }}
+            {% set ids = trigger.event.data.service_data.entity_id | default([]) %}
+            {% set ids = [ids] if ids is string else ids %}
+            {% set suf = '_(balayage_vertical|balayage_horizontal|oscillation_vertical|oscillation_horizontal|ventilation)$' %}
+            {% set ns = namespace(l=[]) %}
+            {% for i in ids %}
+              {% if i is match('climate\\.clim_') %}{% set ns.l = ns.l + [i] %}
+              {% elif i is match('select\\.clim_.*' ~ suf) %}{% set ns.l = ns.l + ['climate.' ~ (i.split('.')[1] | regex_replace(suf, ''))] %}
+              {% endif %}
+            {% endfor %}{{ ns.l | unique | list }}
       - repeat:
-          for_each: "{{ ids | select('match','climate\\.clim_') | list }}"
+          for_each: "{{ ids }}"
           sequence:
-            - action: timer.start
-              target:
-                entity_id: "{{ 'timer.derogation_' ~ repeat.item.split('.')[1] }}"
+            - if: "{{ states('timer.derogation_' ~ repeat.item.split('.')[1]) != 'unknown' }}"
+              then:
+                - action: timer.start
+                  target:
+                    entity_id: "{{ 'timer.derogation_' ~ repeat.item.split('.')[1] }}"
     mode: parallel
 
   # Ete : -1 °C gratuit quand on injecte > 800 W pendant 10 min
