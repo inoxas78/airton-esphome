@@ -42,9 +42,9 @@ Le superviseur ne renvoie un ordre que si l'état diffère, avec 2 s entre deux 
 | Froid | 1 (horizontal) | salon pendant la relance | Auto | l'air frais retombe tout seul : pas de courant d'air froid |
 | Chambres la nuit (début de nuit → réveil) | 2 (froid : 1) | non | Silencieux | pas d'air sur le lit, pas de bruit |
 
-La température de la pièce est la moyenne de la sonde de la clim (en hauteur, elle lit trop haut) et de Tado (souvent près d'une fenêtre, il lit trop bas). Une pièce peut utiliser Tado seul (`sonde: tado`), comme le salon, où la sonde de la clim lit jusqu'à 4 °C trop haut. Rien n'est envoyé les jours rouges (clims en veille), clims éteintes ou pièces en dérogation, et jamais un ordre identique à l'état actuel : les monosplits bipent à chaque ordre. Régler un volet ou la ventilation à la main lance aussi la dérogation de 3 h.
+La température de la pièce est la moyenne de la sonde de la clim (en hauteur, elle lit trop haut) et de Tado (souvent près d'une fenêtre, il lit trop bas). Une pièce peut utiliser Tado seul (`sonde: tado`), comme le salon et le bureau, où la sonde de la clim lit jusqu'à 4,5 °C trop haut. Rien n'est envoyé les jours rouges (clims en veille), clims éteintes ou pièces en dérogation, et jamais un ordre identique à l'état actuel : les monosplits bipent à chaque ordre. Régler un volet ou la ventilation à la main lance aussi la dérogation de 3 h.
 
-Chaque passage qui change quelque chose envoie **une seule notification** (catégorie clims) : pour chaque pièce, le volet, l'oscillation haut-bas et gauche-droite, la ventilation et la raison, avec ✱ sur ce qui vient de changer.
+Chaque passage qui change quelque chose envoie **une seule notification** (catégorie clims) : pour chaque pièce, le volet, l'oscillation haut-bas et gauche-droite, la ventilation et la raison, avec ✱ sur ce qui vient de changer. Les simples remises en place après un redémarrage du module (volets revenus « inconnus ») ne sont pas notifiées.
 
 ## Dérogation manuelle
 
